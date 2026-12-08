@@ -1,1 +1,68 @@
 # Box Elder Parcel Processing
+
+### Explore The Data
+
+```{python}
+import pandas as pd
+import geopandas as gpd
+import matplotlib.pyplot as plt
+
+# Load the parcel layer (geodatabase) and the parcel data (Excel)
+parcels = gpd.read_file("Source_Data/Box_Elder_Parcels.gdb", layer="Parcels_BoxElder")
+data = pd.read_excel("Source_Data/Box_Elder_Parcel_Data.xlsx")
+```
+
+### Resolve Duplicate Parcel IDs
+
+Drop rows that are exact copies across all columns (keeps the first)
+
+```{python}
+before = len(data)
+data = data.drop_duplicates()
+print(f"Removed {before - len(data):,} exact duplicate rows")
+```
+
+Show the PARCEL_IDs that are still duplicated (same ID, different values)
+
+```{python}
+remaining = data[data.duplicated("PARCEL_ID", keep=False)].sort_values("PARCEL_ID")
+print(f"{remaining['PARCEL_ID'].nunique():,} IDs still duplicated, {len(remaining):,} rows")
+remaining
+```
+
+Helper functions for each layer of filtering to keep the best and count the number of tied rows remaining after each step.
+
+```{python}
+def keep_best(df, col, how):
+    best = df.groupby("PARCEL_ID")[col].transform(how)
+    return df[(df[col] == best) | best.isna()]
+
+
+def n_tied(df):
+    return df.loc[df.duplicated("PARCEL_ID", keep=False), "PARCEL_ID"].nunique()
+```
+
+Filter 1: Latest YEAR_BUILT (0 is lowest, so any real year wins)
+
+```{python}
+data = keep_best(data, "YEAR_BUILT", "max")
+print(f"{len(data):,} rows remain, {n_tied(data):,} IDs still tied")
+```
+
+Filter 2: Smallest EFFECTIVE_AGE (newest); 0 = missing, so a real age wins
+
+```{python}
+data = data.assign(AGE_CLEAN=data["EFFECTIVE_AGE"].where(data["EFFECTIVE_AGE"] != 0))
+data = keep_best(data, "AGE_CLEAN", "min").drop(columns="AGE_CLEAN")
+print(f"{len(data):,} rows remain, {n_tied(data):,} IDs still tied")
+```
+
+Filter 3: Largest SQ_FEET- removes all duplicates
+
+```{python}
+data = keep_best(data, "SQ_FEET", "max")
+print(f"{len(data):,} rows remain, {n_tied(data):,} IDs still tied")
+print(f"PARCEL_ID unique: {data['PARCEL_ID'].is_unique}")
+```
+### Fix `Parcel_ID` Format in Parcel Layer
+

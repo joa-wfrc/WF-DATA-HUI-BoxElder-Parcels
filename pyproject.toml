@@ -7,7 +7,13 @@ authors = [
     { name = "Joa", email = "joa.navarro@wfrc.utah.gov" }
 ]
 requires-python = ">=3.15"
-dependencies = []
+dependencies = [
+    "geopandas>=1.2.1",
+    "matplotlib>=3.11.2",
+    "numpy>=2.5.5",
+    "openpyxl>=3.1.5",
+    "pandas>=3.1.2",
+]
 
 [project.scripts]
 box-elder-new-parcels = "box_elder_new_parcels:main"
@@ -18,3 +24,9 @@ build-backend = "uv_build"
 
 [tool.ruff]
 extension = { qmd = "markdown" }
+
+[dependency-groups]
+dev = [
+    "ipykernel>=7.4.0",
+    "pip>=26.3",
+]
