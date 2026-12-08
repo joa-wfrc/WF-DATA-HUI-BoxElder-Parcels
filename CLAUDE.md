@@ -41,7 +41,7 @@ Saved as layers in a new file geodatabase (`.gdb`), reprojected to EPSG:26912 (s
 
     Remaining differences in tied rows were only building-size/detail columns (likely multiple buildings per parcel).
 
-2.  Fix `Parcel_ID` format in the parcel layer: keep leading zeros, remove dashes.
+2.  Fix `Parcel_ID` format in the parcel layer and in the data: keep leading zeros, remove dashes.
 
 3.  Join data to parcels on `Parcel_ID` -\> deliverable 1. Then go back to working with layer and data separately.
 

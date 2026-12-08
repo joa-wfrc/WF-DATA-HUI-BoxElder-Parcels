@@ -64,13 +64,18 @@ data = keep_best(data, "SQ_FEET", "max")
 print(f"{len(data):,} rows remain, {n_tied(data):,} IDs still tied")
 print(f"PARCEL_ID unique: {data['PARCEL_ID'].is_unique}")
 ```
-### Fix `Parcel_ID` Format in Parcel Layer
 
+### Fix `Parcel_ID` Format in both layers
 Remove dashes from the parcel layer's PARCEL_ID (stays a string, so leading zeros are kept)
-
 ```{python}
 parcels["PARCEL_ID"] = parcels["PARCEL_ID"].str.replace("-", "", regex=False)
 parcels["PARCEL_ID"].head()
+```
+
+Remove dashes from the data layer's PARCEL_ID (stays a string, so leading zeros are kept)
+```{python}
+data["PARCEL_ID"] = data["PARCEL_ID"].str.replace("-", "", regex=False)
+data["PARCEL_ID"].head()
 ```
 
 Check the format against the data: how many parcel IDs now match an ID in the data
@@ -84,29 +89,47 @@ Subset of parcels with no matching PARCEL_ID in the data
 
 ```{python}
 unmatched = parcels[~matched]
-print(f"{len(unmatched):,} parcels have no matching PARCEL_ID in the data")
+print(f"{len(unmatched):,} ({len(unmatched)/len(parcels)*100:.1f}%) parcels have no matching PARCEL_ID in the data")
 unmatched.head()
 ```
 
-Number of unique values in FIPS, PARCEL_ZIP and OWN_TYPE for the unmatched parcels
+### Join Data to Parcels
+
+Inner join on PARCEL_ID: keeps only parcels with a match in the data (unmatched are ignored for now). The parcel layer repeats some IDs (multiple polygons per ID), so the join is many-to-one: `data` has one row per ID.
 
 ```{python}
-unmatched[["FIPS", "PARCEL_ZIP", "OWN_TYPE","ParcelYear"]].nunique()
+parcels_joined = parcels.merge(data, on="PARCEL_ID", how="inner", validate="m:1")
+print(f"{len(parcels_joined):,} joined parcels, CRS: {parcels_joined.crs}")
+parcels_joined.head()
 ```
 
-Count of each OWN_TYPE among the unmatched parcels (NA included)
+
+### Subset to Residential Parcels
+
+Keep only parcels where PRIMARY_RESIDENCE is TRUE
 
 ```{python}
-unmatched["OWN_TYPE"].value_counts(dropna=False)
+residential = parcels_joined[parcels_joined["PRIMARY_RESIDENCE"]]
+print(f"{len(residential):,} of {len(parcels_joined):,} joined parcels are residential")
+residential.head()
 ```
 
-Save the unmatched parcels as a layer (EPSG:26912) to inspect in ArcGIS Pro
+### Subset to New Parcels (YEAR_BUILT >= 2020)
+
+Keep residential parcels built in 2020 or later (the 0 filler is excluded since 0 < 2020)
 
 ```{python}
-import os
+new_parcels = residential[residential["YEAR_BUILT"] >= 2020]
+print(f"{len(new_parcels):,} of {len(residential):,} residential parcels were built in 2020 or later")
+new_parcels["YEAR_BUILT"].value_counts().sort_index()
+```
 
-os.makedirs("Outputs", exist_ok=True)
-unmatched.to_crs(26912).to_file(
-    "Outputs/Unmatched_Check.gdb", layer="Unmatched_Parcels", driver="OpenFileGDB"
-)
+### Save New Parcels as a Shapefile
+
+Reproject to EPSG:26912 and save to Outputs (shapefile column names are cut to 10 characters)
+
+```{python}
+new_parcels.to_crs(26912).to_file("Outputs/New_Parcels.shp")
+check = gpd.read_file("Outputs/New_Parcels.shp")
+print(f"Saved {len(check):,} parcels, CRS: {check.crs.to_epsg()}")
 ```
