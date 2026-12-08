@@ -66,3 +66,24 @@ print(f"PARCEL_ID unique: {data['PARCEL_ID'].is_unique}")
 ```
 ### Fix `Parcel_ID` Format in Parcel Layer
 
+Remove dashes from the parcel layer's PARCEL_ID (stays a string, so leading zeros are kept)
+
+```{python}
+parcels["PARCEL_ID"] = parcels["PARCEL_ID"].str.replace("-", "", regex=False)
+parcels["PARCEL_ID"].head()
+```
+
+Check the format against the data: how many parcel IDs now match an ID in the data
+
+```{python}
+matched = parcels["PARCEL_ID"].isin(data["PARCEL_ID"])
+print(f"{matched.sum():,} of {len(parcels):,} parcels match the data")
+```
+
+Subset of parcels with no matching PARCEL_ID in the data
+
+```{python}
+unmatched = parcels[~matched]
+print(f"{len(unmatched):,} parcels have no matching PARCEL_ID in the data")
+unmatched.head()
+```
