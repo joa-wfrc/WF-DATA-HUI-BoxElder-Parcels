@@ -87,3 +87,26 @@ unmatched = parcels[~matched]
 print(f"{len(unmatched):,} parcels have no matching PARCEL_ID in the data")
 unmatched.head()
 ```
+
+Number of unique values in FIPS, PARCEL_ZIP and OWN_TYPE for the unmatched parcels
+
+```{python}
+unmatched[["FIPS", "PARCEL_ZIP", "OWN_TYPE","ParcelYear"]].nunique()
+```
+
+Count of each OWN_TYPE among the unmatched parcels (NA included)
+
+```{python}
+unmatched["OWN_TYPE"].value_counts(dropna=False)
+```
+
+Save the unmatched parcels as a layer (EPSG:26912) to inspect in ArcGIS Pro
+
+```{python}
+import os
+
+os.makedirs("Outputs", exist_ok=True)
+unmatched.to_crs(26912).to_file(
+    "Outputs/Unmatched_Check.gdb", layer="Unmatched_Parcels", driver="OpenFileGDB"
+)
+```
